@@ -56,6 +56,7 @@ $env.config.show_banner = false
 $env.config.history.file_format = "sqlite"
 $env.config.shell_integration.osc133 = true
 $env.config.completions.algorithm = "fuzzy"
+$env.config.status_line.enable = false
 
 alias vw = overlay use .venv/Scripts/activate.nu # windows activate virtual environment
 alias vl = overlay use .venv/bin/activate.nu # linux activate virtual environment
@@ -64,16 +65,35 @@ alias vv = uv run
 alias rr = rm --recursive
 alias de = distrobox enter # enter distrobox container
 
+def show-progress [current: int, total: int, label: string] {
+    let width = 30
+    let pct = ($current / $total)
+    let filled = (
+        (1..$width)
+        | each {|i| if (($i | into float) / $width) <= $pct { "█" } else { "░" } }
+        | str join
+    )
+    let percent = ($pct * 100 | math round -p 0)
+    print -n $"\r(ansi erase_line) ($filled) ($percent)%"
+}
+
 def zip-flat [] {
-    print $"Zipping Folder:"
-    ls -d */ | get name | each { |folder|
+    print "Zipping Folder:"
+    let folders = (ls -d */ | get name)
+    let total = ($folders | length)
+
+    $folders | enumerate | each { |it|
+        let folder = $it.item
+        let idx = ($it.index + 1)
+
+        show-progress $idx $total $"Zipping: ($folder)"
+
         let zip_file = $"($folder).zip"
-        print $"($zip_file)"
         cd $folder
         NanaZipC a -tzip -bsp0 -bso0 $"../($zip_file)" *
         cd ..
     }
-    print "Done!"
+    print "\nDone!"
 }
 
 def 7zip-flat [] {
